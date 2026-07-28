@@ -1,5 +1,6 @@
 const mongoose=require('mongoose')
 
+//Schema ->This creates the structure of documents that will be stored in MongoDB. Think of a schema as a blueprint.
 const blacklistTokenSchema=new mongoose.Schema({
     token:{
         type:String,

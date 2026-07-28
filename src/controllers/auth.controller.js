@@ -9,7 +9,7 @@ const tokenBlacklistModel=require("../models/blacklist.model")
  * @access Public
  */
 async function registerUserController(req,res){
-    const { username,email,password} =req.body
+    const { username,email,password} =req.body //js object destructuring
 
     if(!username || !email || !password){
         return res.status(400).json({
@@ -21,23 +21,23 @@ async function registerUserController(req,res){
     })
     if(isUserAlreadyExists){
         return res.status(400).json({
-            message:"Account already exists with this email address"
+            message:"Account already exists with this Username or email address"
         })
     }
     const hash=await bcrypt.hash(password,10)
 
-    const user=await userModel.create({
+    const user=await userModel.create({ //create() first creates a Mongoose document and saves it there.
         username,
         email,
         password:hash
     })
-    const token=jwt.sign(
-        {id:user._id, username:user.username},
-        process.env.JWT_SECRET,
-        { expiresIn: "1d"}
+    const token=jwt.sign( //id is automatically created with MongoDB
+        {id:user._id, username:user.username}, //payload(ony encoded,not encrypted)
+        process.env.JWT_SECRET, //secret
+        { expiresIn: "1d"} //options
     )
 
-    res.cookied("token",token)
+    res.cookie("token",token)
 
     res.status(201).json({
         message:"User registered successfully",
@@ -88,8 +88,20 @@ async function logoutUserController(req,res){
         message:"User logged out successfully."
     })
 }
+async function getMeController(req,res){
+    const user=await userModel.findById(req.user.id)
+    res.status(200).json({
+        message:"User details fetched successfully",
+        user:{
+            id:user._id,
+            username:user.username,
+            email:user.email
+        }
+    })
+}
 module.exports={
     registerUserController,
     loginUserController,
-    logoutUserController
+    logoutUserController,
+    getMeController
 }
