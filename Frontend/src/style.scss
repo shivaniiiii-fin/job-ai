@@ -1,0 +1,17 @@
+@use"./style/button.scss";
+
+*{
+    margin:0%;
+    padding:0%;
+    box-sizing:border-box;
+}
+
+html,
+body,
+#root{
+    background-color:#161616;
+    width:100%;
+    color: whitesmoke;
+    font-family:system-ui;
+    
+}
