@@ -1,6 +1,6 @@
 import React,{useState} from 'react'
 import "../auth.form.scss"
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom' //useNavigate() is used for programmatic navigation.
 import {useAuth} from '../hooks/useAuth'
 
 const Login = () => {

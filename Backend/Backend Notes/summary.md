@@ -35,24 +35,6 @@ Code	Meaning
 404	Not Found
 500	Internal Server Error
 
-1. Why is registerUserController asynchronous?
--> Because it performs asynchronous operations such as querying MongoDB and hashing passwords.
-
-2. Why use object destructuring with req.body?
--> It makes the code shorter and easier to read by extracting the needed properties into local variables.
-
-3. What does findOne() return?
--> The first matching document if one exists.
-null if no document matches.
-
-4. What does MongoDB's $or operator do?
-->It matches a document if any of the specified conditions are true.
-Example
-$or: [
-    { username },
-    { email }
-]
-means "find a user whose username matches or whose email matches."
 
 -> Hashing is a one-way mathematical transformation.Original Password
         ↓
@@ -61,3 +43,24 @@ means "find a user whose username matches or whose email matches."
 Encrypted-looking string
 We can't reverse it.
 Bcrypt is a password hashing library. It is specifically designed for passwords.With salt,same password produces different hashes.In this,we used 10 rounds of salt generation.
+
+
+A JWT is a digital identity card.It contains information about you.JWT secret key is what only backend knows and is like a digital sign with which token is signed which ensures the genuiness of user or id.
+
+Example payload:
+{
+  "id": "12345",
+  "username": "shivani"
+}
+
+A token is simply a piece of data that proves something.
+JWT is one type of token.
+
+There are many token types:
+
+JWT Token
+OAuth Access Token
+Refresh Token
+API Token
+
+A cookie is just storage inside the browser.It stores small pieces of data.It might contain unnecessary information as well as the important ones like jwt.

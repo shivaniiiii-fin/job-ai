@@ -43,3 +43,23 @@ expiry
 authenticity
 
 Authentication uses verify().
+
+
+1. Why is registerUserController asynchronous?
+-> Because it performs asynchronous operations such as querying MongoDB and hashing passwords.
+
+2. Why use object destructuring with req.body?
+-> It makes the code shorter and easier to read by extracting the needed properties into local variables.
+
+3. What does findOne() return?
+-> The first matching document if one exists.
+null if no document matches.
+
+4. What does MongoDB's $or operator do?
+->It matches a document if any of the specified conditions are true.
+Example
+$or: [
+    { username },
+    { email }
+]
+means "find a user whose username matches or whose email matches."
