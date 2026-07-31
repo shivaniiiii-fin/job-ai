@@ -7,13 +7,22 @@ export const useAuth = () => {  //custom hook
     const { user,setUser,loading,setLoading} = context
 
     const handleLogin = async ({ email,password }) => {
-            setLoading(true)
+        if (!email?.trim() || !password?.trim()) {
+            return false
+        }
+
+        setLoading(true)
         try{
             const data =  await login ({ email,password })
-            setUser(data.user)
+            if (data?.user) {
+                setUser(data.user)
+                return true
+            }
+            return false
         }
         catch(err){
             console.log(err);
+            return false
         }
         finally{
             setLoading(false)
