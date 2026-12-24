@@ -1,25 +1,56 @@
-import React, { useState, useRef } from 'react'
+import { useState, useRef } from 'react'
 import "../style/home.scss"
 import { useInterview } from '../hooks/useInterview.js'
+import { useAuth } from '../../auth/hooks/useAuth.js'
 import { useNavigate } from 'react-router'
 
 const Home = () => {
 
-    const { loading, generateReport,reports } = useInterview()
+    const { loading, error, generateReport, reports } = useInterview()
+    const { user, handleLogout } = useAuth()
     const [ jobDescription, setJobDescription ] = useState("")
     const [ selfDescription, setSelfDescription ] = useState("")
+    const [ selectedFile, setSelectedFile ] = useState(null)
+    const [ validationError, setValidationError ] = useState("")
+    const [ isDragging, setIsDragging ] = useState(false)
     const resumeInputRef = useRef()
 
     const navigate = useNavigate()
 
+    const handleFileSelect = (file) => {
+        if (!file) return
+        if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+            setValidationError("Only PDF files are supported.")
+            return
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            setValidationError("Resume PDF must be 5MB or smaller.")
+            return
+        }
+        setValidationError("")
+        setSelectedFile(file)
+    }
+
     const handleGenerateReport = async () => {
-        const resumeFile = resumeInputRef.current.files?.[0]
+        setValidationError("")
+        if (!jobDescription.trim()) {
+            setValidationError("Please paste the target job description.")
+            return
+        }
+        const resumeFile = selectedFile || resumeInputRef.current?.files?.[0]
+        if (!resumeFile && !selfDescription.trim()) {
+            setValidationError("Please upload a PDF resume or enter a quick self-description.")
+            return
+        }
         const data = await generateReport({ jobDescription, selfDescription, resumeFile })
         if (data?._id) {
             navigate(`/interview/${data._id}`)
-        } else {
-            alert("Report generation failed. Please check your input or try again.")
         }
+    }
+
+    const onLogout = async () => {
+        await handleLogout()
+        navigate("/login")
     }
 
     if (loading) {
@@ -30,8 +61,16 @@ const Home = () => {
         )
     }
 
+    const displayedError = validationError || error
+
     return (
         <div className='home-page'>
+
+            {/* Top Bar */}
+            <div className='home-topbar'>
+                <span className='home-topbar__user'>{user?.username ? `Signed in as ${user.username}` : ''}</span>
+                <button type='button' onClick={onLogout} className='logout-btn'>Logout</button>
+            </div>
 
             {/* Page Header */}
             <header className='page-header'>
@@ -53,12 +92,13 @@ const Home = () => {
                             <span className='badge badge--required'>Required</span>
                         </div>
                         <textarea
+                            value={jobDescription}
                             onChange={(e) => { setJobDescription(e.target.value) }}
                             className='panel__textarea'
                             placeholder={`Paste the full job description here...\ne.g. 'Senior Frontend Engineer at Google requires proficiency in React, TypeScript, and large-scale system design...'`}
                             maxLength={5000}
                         />
-                        <div className='char-counter'>0 / 5000 chars</div>
+                        <div className='char-counter'>{jobDescription.length} / 5000 chars</div>
                     </div>
 
                     {/* Vertical Divider */}
@@ -79,13 +119,38 @@ const Home = () => {
                                 Upload Resume
                                 <span className='badge badge--best'>Best Results</span>
                             </label>
-                            <label className='dropzone' htmlFor='resume'>
+                            <label
+                                className={`dropzone ${isDragging ? 'dropzone--active' : ''}`}
+                                htmlFor='resume'
+                                onDragOver={(e) => {
+                                    e.preventDefault()
+                                    setIsDragging(true)
+                                }}
+                                onDragLeave={() => setIsDragging(false)}
+                                onDrop={(e) => {
+                                    e.preventDefault()
+                                    setIsDragging(false)
+                                    handleFileSelect(e.dataTransfer.files?.[0])
+                                }}
+                            >
                                 <span className='dropzone__icon'>
                                     <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="16 16 12 12 8 16" /><line x1="12" y1="12" x2="12" y2="21" /><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" /></svg>
                                 </span>
-                                <p className='dropzone__title'>Click to upload or drag &amp; drop</p>
-                                <p className='dropzone__subtitle'>PDF or DOCX (Max 5MB)</p>
-                                <input ref={resumeInputRef} hidden type='file' id='resume' name='resume' accept='.pdf,.docx' />
+                                <p className='dropzone__title'>
+                                    {selectedFile ? selectedFile.name : 'Click to upload or drag & drop'}
+                                </p>
+                                <p className='dropzone__subtitle'>
+                                    {selectedFile ? `${(selectedFile.size / 1024).toFixed(0)} KB — Click to replace` : 'PDF (Max 5MB)'}
+                                </p>
+                                <input
+                                    ref={resumeInputRef}
+                                    hidden
+                                    type='file'
+                                    id='resume'
+                                    name='resume'
+                                    accept='.pdf,application/pdf'
+                                    onChange={(e) => handleFileSelect(e.target.files?.[0])}
+                                />
                             </label>
                         </div>
 
@@ -96,6 +161,7 @@ const Home = () => {
                         <div className='self-description'>
                             <label className='section-label' htmlFor='selfDescription'>Quick Self-Description</label>
                             <textarea
+                                value={selfDescription}
                                 onChange={(e) => { setSelfDescription(e.target.value) }}
                                 id='selfDescription'
                                 name='selfDescription'
@@ -109,15 +175,18 @@ const Home = () => {
                             <span className='info-box__icon'>
                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" stroke="#1a1f27" strokeWidth="2" /><line x1="12" y1="16" x2="12.01" y2="16" stroke="#1a1f27" strokeWidth="2" /></svg>
                             </span>
-                            <p>Either a <strong>Resume</strong> or a <strong>Self Description</strong> is required to generate a personalized plan.</p>
+                            <p>Either a <strong>Resume (PDF)</strong> or a <strong>Self Description</strong> is required to generate a personalized plan.</p>
                         </div>
                     </div>
                 </div>
 
                 {/* Card Footer */}
                 <div className='interview-card__footer'>
-                    <span className='footer-info'>AI-Powered Strategy Generation &bull; Approx 30s</span>
+                    <span className='footer-info'>
+                        {displayedError ? <span className='footer-error' role='alert'>{displayedError}</span> : 'AI-Powered Strategy Generation • Approx 30s'}
+                    </span>
                     <button
+                        type='button'
                         onClick={handleGenerateReport}
                         className='generate-btn'>
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z" /></svg>
@@ -144,9 +213,7 @@ const Home = () => {
 
             {/* Page Footer */}
             <footer className='page-footer'>
-                <a href='#'>Privacy Policy</a>
-                <a href='#'>Terms of Service</a>
-                <a href='#'>Help Center</a>
+                <span>Job AI — Interview Strategy Builder</span>
             </footer>
         </div>
     )

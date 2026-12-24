@@ -1,4 +1,5 @@
-const pdfParse = require("pdf-parse")
+const mongoose = require("mongoose")
+const { PDFParse } = require("pdf-parse")
 const { generateInterviewReport, generateResumePdf } = require("../services/ai.service")
 const interviewReportModel = require("../models/interviewReport.model")
 
@@ -14,15 +15,21 @@ async function generateInterViewReportController(req, res) {
         let resumeText = ""
 
         if (req.file?.buffer) {
+            let parser
             try {
                 const pdfBuffer = Buffer.isBuffer(req.file.buffer) ? req.file.buffer : Buffer.from(req.file.buffer)
-                const parsedPdf = await pdfParse(Uint8Array.from(pdfBuffer))
+                parser = new PDFParse({ data: Uint8Array.from(pdfBuffer) })
+                const parsedPdf = await parser.getText()
                 resumeText = parsedPdf?.text || ""
             } catch (error) {
                 return res.status(400).json({
                     message: "Failed to parse the uploaded resume PDF.",
                     error: error.message
                 })
+            } finally {
+                if (parser) {
+                    await parser.destroy().catch(() => {})
+                }
             }
         }
 
@@ -70,8 +77,13 @@ async function generateInterViewReportController(req, res) {
  * @description Controller to get interview report by interviewId.
  */
 async function getInterviewReportByIdController(req, res) {
-
     const { interviewId } = req.params
+
+    if (!mongoose.Types.ObjectId.isValid(interviewId)) {
+        return res.status(400).json({
+            message: "Invalid interview report ID."
+        })
+    }
 
     const interviewReport = await interviewReportModel.findOne({ _id: interviewId, user: req.user.id })
 
@@ -107,7 +119,13 @@ async function getAllInterviewReportsController(req, res) {
 async function generateResumePdfController(req, res) {
     const { interviewReportId } = req.params
 
-    const interviewReport = await interviewReportModel.findById(interviewReportId)
+    if (!mongoose.Types.ObjectId.isValid(interviewReportId)) {
+        return res.status(400).json({
+            message: "Invalid interview report ID."
+        })
+    }
+
+    const interviewReport = await interviewReportModel.findOne({ _id: interviewReportId, user: req.user.id })
 
     if (!interviewReport) {
         return res.status(404).json({

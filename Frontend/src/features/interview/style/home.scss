@@ -1,3 +1,5 @@
+@use "sass:color";
+
 // ── Variables ────────────────────────────────────────────────────────────────
 $bg-page:        #0d1117;
 $bg-card:        #161b22;
@@ -28,6 +30,42 @@ $font-stack:     system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Robot
     justify-content: center;
     padding: 3rem 1.5rem;
     gap: 2rem;
+}
+
+.home-topbar {
+    width: 100%;
+    max-width: 900px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    color: $text-muted;
+
+    .logout-btn {
+        background: $bg-card;
+        color: $text-primary;
+        border: 1px solid $border-color;
+        border-radius: 0.5rem;
+        padding: 0.45rem 0.9rem;
+        font-size: 0.8rem;
+        cursor: pointer;
+        transition: border-color 0.2s, color 0.2s;
+
+        &:hover {
+            border-color: $accent;
+            color: $accent;
+        }
+    }
+}
+
+.footer-error {
+    color: #ff6b81;
+    font-weight: 500;
+}
+
+.dropzone--active {
+    border-color: $accent;
+    background-color: rgba($accent, 0.08);
 }
 
 // ── Page Header ──────────────────────────────────────────────────────────────
@@ -301,7 +339,7 @@ $font-stack:     system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Robot
     align-items: center;
     gap: 0.5rem;
     padding: 0.75rem 1.5rem;
-    background: linear-gradient(135deg, $accent 0%, darken($accent, 10%) 100%);
+    background: linear-gradient(135deg, $accent 0%, color.adjust($accent, $lightness: -10%) 100%);
     color: #fff;
     font-size: 0.9rem;
     font-weight: 600;

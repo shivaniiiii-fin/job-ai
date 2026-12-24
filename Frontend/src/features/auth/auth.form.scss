@@ -7,7 +7,9 @@ main{
     align-items:center;
 
     .form-container{
-        min-width:350px;
+        width:100%;
+        max-width:380px;
+        padding-inline:1rem;
 
         display:flex;
         flex-direction:column;
@@ -33,6 +35,11 @@ main{
             padding-block:0.75rem;
             border-radius:0.75rem;
         }
+    }
+
+    .form-error{
+        color: #ff6b81;
+        font-size: 0.875rem;
     }
 
     a{

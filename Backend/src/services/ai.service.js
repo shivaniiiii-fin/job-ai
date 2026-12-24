@@ -2,10 +2,32 @@ const { GoogleGenAI } = require("@google/genai")
 const { z } = require("zod")
 const puppeteer = require("puppeteer")
 
-const ai = new GoogleGenAI({
-    apiKey: process.env.GOOGLE_GENAI_API_KEY
-})
+let aiClient = null
 
+function getAiClient() {
+    if (!process.env.GOOGLE_GENAI_API_KEY) {
+        throw new Error("GOOGLE_GENAI_API_KEY is not configured.")
+    }
+    if (!aiClient) {
+        aiClient = new GoogleGenAI({
+            apiKey: process.env.GOOGLE_GENAI_API_KEY
+        })
+    }
+    return aiClient
+}
+
+function parseJsonResponse(text, schema, label) {
+    if (!text) {
+        throw new Error(`Empty response received from AI while generating ${label}.`)
+    }
+    let parsed
+    try {
+        parsed = JSON.parse(text)
+    } catch (err) {
+        throw new Error(`Invalid JSON received from AI while generating ${label}: ${err.message}`)
+    }
+    return schema.parse(parsed)
+}
 
 const interviewReportSchema = z.object({
     matchScore: z.number().describe("A score between 0 and 100 indicating how well the candidate's profile matches the job describe"),
@@ -16,7 +38,7 @@ const interviewReportSchema = z.object({
     })).describe("Technical questions that can be asked in the interview along with their intention and how to answer them"),
 
     behavioralQuestions: z.array(z.object({
-        question: z.string().describe("The technical question can be asked in the interview"),
+        question: z.string().describe("The behavioral question that can be asked in the interview"),
         intention: z.string().describe("The intention of interviewer behind asking this question"),
         answer: z.string().describe("How to answer this question, what points to cover, what approach to take etc.")
     })).describe("Behavioral questions that can be asked in the interview along with their intention and how to answer them"),
@@ -36,8 +58,12 @@ const interviewReportSchema = z.object({
 
 })
 
-async function generateInterviewReport({ resume, selfDescription, jobDescription }) {
+const resumePdfSchema = z.object({
+    html: z.string().describe("The HTML content of the resume which can be converted to PDF using any library like puppeteer")
+})
 
+async function generateInterviewReport({ resume, selfDescription, jobDescription }) {
+    const ai = getAiClient()
 
     const prompt = `Generate an interview report for a candidate with the following details:
                         Resume: ${resume}
@@ -46,45 +72,45 @@ async function generateInterviewReport({ resume, selfDescription, jobDescription
 `
 
     const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
+        model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
         contents: prompt,
         config: {
             responseMimeType: "application/json",
-            responseSchema: interviewReportSchema,
+            responseJsonSchema: z.toJSONSchema(interviewReportSchema),
         }
     })
 
-    return JSON.parse(response.text)
-
-
+    return parseJsonResponse(response.text, interviewReportSchema, "interview report")
 }
 
 
 
 async function generatePdfFromHtml(htmlContent) {
-    const browser = await puppeteer.launch()
-    const page = await browser.newPage();
-    await page.setContent(htmlContent, { waitUntil: "networkidle0" })
-
-    const pdfBuffer = await page.pdf({
-        format: "A4", margin: {
-            top: "20mm",
-            bottom: "20mm",
-            left: "15mm",
-            right: "15mm"
-        }
+    const browser = await puppeteer.launch({
+        headless: true,
+        args: [ "--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage" ]
     })
+    try {
+        const page = await browser.newPage();
+        await page.setContent(htmlContent, { waitUntil: "networkidle0" })
 
-    await browser.close()
+        const pdfBuffer = await page.pdf({
+            format: "A4", margin: {
+                top: "20mm",
+                bottom: "20mm",
+                left: "15mm",
+                right: "15mm"
+            }
+        })
 
-    return pdfBuffer
+        return Buffer.from(pdfBuffer)
+    } finally {
+        await browser.close()
+    }
 }
 
 async function generateResumePdf({ resume, selfDescription, jobDescription }) {
-
-    const resumePdfSchema = z.object({
-        html: z.string().describe("The HTML content of the resume which can be converted to PDF using any library like puppeteer")
-    })
+    const ai = getAiClient()
 
     const prompt = `Generate resume for a candidate with the following details:
                         Resume: ${resume}
@@ -100,16 +126,16 @@ async function generateResumePdf({ resume, selfDescription, jobDescription }) {
                     `
 
     const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
+        model: process.env.GEMINI_RESUME_MODEL || process.env.GEMINI_MODEL || "gemini-2.5-flash",
         contents: prompt,
         config: {
             responseMimeType: "application/json",
-            responseSchema: resumePdfSchema,
+            responseJsonSchema: z.toJSONSchema(resumePdfSchema),
         }
     })
 
 
-    const jsonContent = JSON.parse(response.text)
+    const jsonContent = parseJsonResponse(response.text, resumePdfSchema, "resume HTML")
 
     const pdfBuffer = await generatePdfFromHtml(jsonContent.html)
 
