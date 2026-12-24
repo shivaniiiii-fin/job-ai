@@ -18,7 +18,9 @@ export const generateInterviewReport = async ({ jobDescription, selfDescription,
         formData.append("resume", resumeFile)
     }
 
-    const response = await api.post("/api/interview/", formData)
+    const response = await api.post("/api/interview/", formData, {
+        timeout: 65000
+    })
 
     return response.data
 

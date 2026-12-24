@@ -2,35 +2,72 @@ const { GoogleGenAI } = require("@google/genai")
 const { z } = require("zod")
 const puppeteer = require("puppeteer")
 
+const DEFAULT_MODEL = "gemini-3.5-flash-lite"
+const AI_TIMEOUT_MS = 60000
+
 let aiClient = null
+let aiClientKey = null
+
+function getApiKey() {
+    return process.env.GOOGLE_GENAI_API_KEY || process.env.GEMINI_API_KEY || ""
+}
+
+function hasAiApiKey() {
+    return Boolean(getApiKey())
+}
+
+function getReportModel() {
+    return process.env.GEMINI_MODEL || DEFAULT_MODEL
+}
+
+function getResumeModel() {
+    return process.env.GEMINI_RESUME_MODEL || process.env.GEMINI_MODEL || DEFAULT_MODEL
+}
 
 function getAiClient() {
-    if (!process.env.GOOGLE_GENAI_API_KEY) {
-        throw new Error("GOOGLE_GENAI_API_KEY is not configured.")
+    const apiKey = getApiKey()
+    if (!apiKey) {
+        const err = new Error("GOOGLE_GENAI_API_KEY (or GEMINI_API_KEY) is not configured on the server.")
+        err.status = 500
+        err.code = "MISSING_API_KEY"
+        throw err
     }
-    if (!aiClient) {
-        aiClient = new GoogleGenAI({
-            apiKey: process.env.GOOGLE_GENAI_API_KEY
-        })
+    if (!aiClient || aiClientKey !== apiKey) {
+        aiClient = new GoogleGenAI({ apiKey })
+        aiClientKey = apiKey
     }
     return aiClient
 }
 
-function parseJsonResponse(text, schema, label) {
+function parseJsonResponse(response, schema, label) {
+    const text = response?.text
     if (!text) {
-        throw new Error(`Empty response received from AI while generating ${label}.`)
+        const finishReason = response?.candidates?.[0]?.finishReason
+        const err = new Error(
+            finishReason
+                ? `Empty response received from AI while generating ${label} (finishReason: ${finishReason}).`
+                : `Empty response received from AI while generating ${label}.`
+        )
+        err.code = "EMPTY_AI_RESPONSE"
+        throw err
     }
     let parsed
     try {
         parsed = JSON.parse(text)
-    } catch (err) {
-        throw new Error(`Invalid JSON received from AI while generating ${label}: ${err.message}`)
+    } catch (parseErr) {
+        const err = new Error(`Invalid JSON received from AI while generating ${label}: ${parseErr.message}`)
+        err.code = "INVALID_AI_JSON"
+        throw err
     }
     return schema.parse(parsed)
 }
 
+function toGeminiJsonSchema(schema) {
+    return z.toJSONSchema(schema, { target: "openapi-3.0" })
+}
+
 const interviewReportSchema = z.object({
-    matchScore: z.number().describe("A score between 0 and 100 indicating how well the candidate's profile matches the job describe"),
+    matchScore: z.number().min(0).max(100).describe("A score between 0 and 100 indicating how well the candidate's profile matches the job description"),
     technicalQuestions: z.array(z.object({
         question: z.string().describe("The technical question can be asked in the interview"),
         intention: z.string().describe("The intention of interviewer behind asking this question"),
@@ -72,15 +109,16 @@ async function generateInterviewReport({ resume, selfDescription, jobDescription
 `
 
     const response = await ai.models.generateContent({
-        model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+        model: getReportModel(),
         contents: prompt,
         config: {
             responseMimeType: "application/json",
-            responseJsonSchema: z.toJSONSchema(interviewReportSchema),
+            responseJsonSchema: toGeminiJsonSchema(interviewReportSchema),
+            httpOptions: { timeout: AI_TIMEOUT_MS }
         }
     })
 
-    return parseJsonResponse(response.text, interviewReportSchema, "interview report")
+    return parseJsonResponse(response, interviewReportSchema, "interview report")
 }
 
 
@@ -126,16 +164,17 @@ async function generateResumePdf({ resume, selfDescription, jobDescription }) {
                     `
 
     const response = await ai.models.generateContent({
-        model: process.env.GEMINI_RESUME_MODEL || process.env.GEMINI_MODEL || "gemini-2.5-flash",
+        model: getResumeModel(),
         contents: prompt,
         config: {
             responseMimeType: "application/json",
-            responseJsonSchema: z.toJSONSchema(resumePdfSchema),
+            responseJsonSchema: toGeminiJsonSchema(resumePdfSchema),
+            httpOptions: { timeout: AI_TIMEOUT_MS }
         }
     })
 
 
-    const jsonContent = parseJsonResponse(response.text, resumePdfSchema, "resume HTML")
+    const jsonContent = parseJsonResponse(response, resumePdfSchema, "resume HTML")
 
     const pdfBuffer = await generatePdfFromHtml(jsonContent.html)
 
@@ -143,4 +182,4 @@ async function generateResumePdf({ resume, selfDescription, jobDescription }) {
 
 }
 
-module.exports = { generateInterviewReport, generateResumePdf }
+module.exports = { generateInterviewReport, generateResumePdf, hasAiApiKey, getReportModel, getResumeModel, interviewReportSchema, toGeminiJsonSchema }
