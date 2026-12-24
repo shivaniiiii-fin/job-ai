@@ -91,6 +91,27 @@ const interviewReportSchema = new mongoose.Schema({
     title: {
         type: String,
         required: [ true, "Job title is required" ]
+    },
+    isFallback: {
+        type: Boolean,
+        default: false
+    },
+    provider: {
+        type: String,
+        enum: [ "gemini", "groq", "local" ],
+        default: "gemini"
+    },
+    feedbackLabel: {
+        type: String,
+        default: null
+    },
+    notice: {
+        type: String,
+        default: null
+    },
+    fallbackSummary: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null
     }
 }, {
     timestamps: true

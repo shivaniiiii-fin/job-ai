@@ -28,14 +28,11 @@ export const useInterview = () => {
         } catch (err) {
             console.error(err)
             const msg = err?.response?.data?.message
-            const detail = err?.response?.data?.error
-            const stage = err?.response?.data?.stage
-            const formatted = msg
-                ? (detail && detail !== msg ? `${msg} (${stage ? `${stage}: ` : ""}${detail})` : msg)
-                : (err?.code === "ECONNABORTED"
-                    ? "Request timed out while generating the interview plan. Please try again."
-                    : "Report generation failed. Please check your input or try again.")
-            setError(formatted)
+            setError(
+                err?.code === "ECONNABORTED"
+                    ? "Request timed out while generating your report. Please try again."
+                    : (msg || "Report generation failed. Please check your input and try again.")
+            )
             return null
         } finally {
             setLoading(false)

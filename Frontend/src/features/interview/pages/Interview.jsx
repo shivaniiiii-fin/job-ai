@@ -88,13 +88,19 @@ const Interview = () => {
     const preparationPlan = report.preparationPlan || []
     const skillGaps = report.skillGaps || []
 
+    const isFallback = Boolean(report.isFallback || report.provider === 'local')
+    const hasScore = !isFallback && typeof report.matchScore === 'number'
+    const fallbackSummary = report.fallbackSummary || null
+
     const scoreColor =
-        report.matchScore >= 80 ? 'score--high' :
-            report.matchScore >= 60 ? 'score--mid' : 'score--low'
+        !hasScore ? 'score--fallback' :
+            report.matchScore >= 80 ? 'score--high' :
+                report.matchScore >= 60 ? 'score--mid' : 'score--low'
 
     const scoreLabel =
-        report.matchScore >= 80 ? 'Strong match for this role' :
-            report.matchScore >= 60 ? 'Moderate match — focus on skill gaps' : 'Needs targeted preparation'
+        !hasScore ? 'Score unavailable (basic feedback)' :
+            report.matchScore >= 80 ? 'Strong match for this role' :
+                report.matchScore >= 60 ? 'Moderate match — focus on skill gaps' : 'Needs targeted preparation'
 
 
     return (
@@ -134,6 +140,25 @@ const Interview = () => {
 
                 {/* ── Center Content ── */}
                 <main className='interview-content'>
+                    {isFallback && (
+                        <div className='fallback-banner' role='status'>
+                            <span className='fallback-banner__badge'>{report.feedbackLabel || 'Basic Interview Feedback'}</span>
+                            <p className='fallback-banner__text'>
+                                {report.notice || 'Detailed AI evaluation is temporarily unavailable. This is deterministic basic feedback generated locally without an AI match score.'}
+                            </p>
+                            {fallbackSummary && (
+                                <ul className='fallback-banner__stats'>
+                                    {fallbackSummary.totalQuestions > 0 && (
+                                        <li>Questions: {fallbackSummary.answeredQuestions} answered / {fallbackSummary.totalQuestions} total ({fallbackSummary.unansweredQuestions} unanswered)</li>
+                                    )}
+                                    {(fallbackSummary.observations || []).map((obs, idx) => (
+                                        <li key={idx}>{obs}</li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+                    )}
+
                     {activeNav === 'technical' && (
                         <section>
                             <div className='content-header'>
@@ -184,10 +209,10 @@ const Interview = () => {
 
                     {/* Match Score */}
                     <div className='match-score'>
-                        <p className='match-score__label'>Match Score</p>
+                        <p className='match-score__label'>{isFallback ? 'Feedback Mode' : 'Match Score'}</p>
                         <div className={`match-score__ring ${scoreColor}`}>
-                            <span className='match-score__value'>{report.matchScore}</span>
-                            <span className='match-score__pct'>%</span>
+                            <span className='match-score__value'>{hasScore ? report.matchScore : 'N/A'}</span>
+                            {hasScore && <span className='match-score__pct'>%</span>}
                         </div>
                         <p className='match-score__sub'>{scoreLabel}</p>
                     </div>
@@ -198,11 +223,15 @@ const Interview = () => {
                     <div className='skill-gaps'>
                         <p className='skill-gaps__label'>Skill Gaps</p>
                         <div className='skill-gaps__list'>
-                            {skillGaps.map((gap, i) => (
+                            {skillGaps.length > 0 ? skillGaps.map((gap, i) => (
                                 <span key={i} className={`skill-tag skill-tag--${gap.severity}`}>
                                     {gap.skill}
                                 </span>
-                            ))}
+                            )) : (
+                                <span className='skill-gaps__empty'>
+                                    {isFallback ? 'Unavailable in basic feedback mode.' : 'No skill gaps identified.'}
+                                </span>
+                            )}
                         </div>
                     </div>
 

@@ -1,6 +1,7 @@
 const mongoose = require("mongoose")
 const { PDFParse } = require("pdf-parse")
-const { generateInterviewReport, generateResumePdf, hasAiApiKey, getReportModel } = require("../services/ai.service")
+const { generateResumePdf, hasAiApiKey, getReportModel } = require("../services/ai.service")
+const { generateInterviewReportWithFallback } = require("../services/reportGeneration.service")
 const interviewReportModel = require("../models/interviewReport.model")
 
 
@@ -167,7 +168,7 @@ async function generateInterViewReportController(req, res) {
         }
 
         stage = "ai_generate"
-        const interViewReportByAi = await generateInterviewReport({
+        const interViewReportByAi = await generateInterviewReportWithFallback({
             resume: resumeText,
             selfDescription: safeSelfDesc,
             jobDescription: safeJobDesc
@@ -210,7 +211,6 @@ async function generateInterViewReportController(req, res) {
 
         res.status(classified.httpStatus).json({
             message: classified.message,
-            error: error?.message || "Unexpected error.",
             errorCode: classified.errorCode,
             stage
         })

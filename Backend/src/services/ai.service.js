@@ -99,14 +99,17 @@ const resumePdfSchema = z.object({
     html: z.string().describe("The HTML content of the resume which can be converted to PDF using any library like puppeteer")
 })
 
-async function generateInterviewReport({ resume, selfDescription, jobDescription }) {
-    const ai = getAiClient()
-
-    const prompt = `Generate an interview report for a candidate with the following details:
+function buildInterviewReportPrompt({ resume, selfDescription, jobDescription }) {
+    return `Generate an interview report for a candidate with the following details:
                         Resume: ${resume}
                         Self Description: ${selfDescription}
                         Job Description: ${jobDescription}
 `
+}
+
+async function generateInterviewReport({ resume, selfDescription, jobDescription, timeoutMs = AI_TIMEOUT_MS }) {
+    const ai = getAiClient()
+    const prompt = buildInterviewReportPrompt({ resume, selfDescription, jobDescription })
 
     const response = await ai.models.generateContent({
         model: getReportModel(),
@@ -114,7 +117,7 @@ async function generateInterviewReport({ resume, selfDescription, jobDescription
         config: {
             responseMimeType: "application/json",
             responseJsonSchema: toGeminiJsonSchema(interviewReportSchema),
-            httpOptions: { timeout: AI_TIMEOUT_MS }
+            httpOptions: { timeout: timeoutMs }
         }
     })
 
@@ -182,4 +185,4 @@ async function generateResumePdf({ resume, selfDescription, jobDescription }) {
 
 }
 
-module.exports = { generateInterviewReport, generateResumePdf, hasAiApiKey, getReportModel, getResumeModel, interviewReportSchema, toGeminiJsonSchema }
+module.exports = { generateInterviewReport, generateResumePdf, buildInterviewReportPrompt, hasAiApiKey, getReportModel, getResumeModel, interviewReportSchema, toGeminiJsonSchema }

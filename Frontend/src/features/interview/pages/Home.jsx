@@ -53,18 +53,16 @@ const Home = () => {
         navigate("/login")
     }
 
-    if (loading) {
-        return (
-            <main className='loading-screen'>
-                <h1>Loading your interview plan...</h1>
-            </main>
-        )
-    }
-
     const displayedError = validationError || error
 
     return (
         <div className='home-page'>
+            {loading && (
+                <div className='loading-overlay' role='status' aria-live='polite'>
+                    <h1>Loading your interview plan...</h1>
+                    <p>Your inputs stay saved while we generate your feedback.</p>
+                </div>
+            )}
 
             {/* Top Bar */}
             <div className='home-topbar'>
@@ -204,7 +202,11 @@ const Home = () => {
                             <li key={report._id} className='report-item' onClick={() => navigate(`/interview/${report._id}`)}>
                                 <h3>{report.title || 'Untitled Position'}</h3>
                                 <p className='report-meta'>Generated on {new Date(report.createdAt).toLocaleDateString()}</p>
-                                <p className={`match-score ${report.matchScore >= 80 ? 'score--high' : report.matchScore >= 60 ? 'score--mid' : 'score--low'}`}>Match Score: {report.matchScore}%</p>
+                                <p className={`match-score ${report.isFallback || report.matchScore == null ? 'score--fallback' : report.matchScore >= 80 ? 'score--high' : report.matchScore >= 60 ? 'score--mid' : 'score--low'}`}>
+                                    {report.isFallback || report.matchScore == null
+                                        ? (report.feedbackLabel || 'Basic Interview Feedback')
+                                        : `Match Score: ${report.matchScore}%`}
+                                </p>
                             </li>
                         ))}
                     </ul>
